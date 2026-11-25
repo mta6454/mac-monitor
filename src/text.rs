@@ -76,6 +76,11 @@ impl Face {
 
     /// Draws `text` white at `alpha`, left edge `x`, baseline `y` (y grows upward, as in CoreGraphics).
     pub fn draw(&self, ctx: &CGContext, x: f64, y: f64, text: &str, alpha: f64) {
+        self.draw_rgb(ctx, x, y, text, [1.0, 1.0, 1.0, alpha]);
+    }
+
+    /// Same as `draw` with an explicit `[r, g, b, a]` colour.
+    pub fn draw_rgb(&self, ctx: &CGContext, x: f64, y: f64, text: &str, rgba: [f64; 4]) {
         let mut pen = x;
         let mut glyphs = Vec::new();
         let mut positions = Vec::new();
@@ -89,7 +94,7 @@ impl Face {
             }
             pen += self.advance(c);
         }
-        ctx.set_rgb_fill_color(1.0, 1.0, 1.0, alpha);
+        ctx.set_rgb_fill_color(rgba[0], rgba[1], rgba[2], rgba[3]);
         self.font.draw_glyphs(&glyphs, &positions, ctx.clone());
     }
 }

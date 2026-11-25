@@ -1,6 +1,6 @@
 [package]
 name = "mac-monitor"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 [dependencies]
@@ -8,6 +8,11 @@ core-foundation = "0.10.1"
 core-graphics = "0.25.0"
 core-text = "22.0.0"
 sysinfo = { version = "0.40.4", default-features = false, features = ["system", "disk", "component"] }
+libc = "0.2"
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["block2", "NSPanel", "NSWindow", "NSResponder", "NSView", "NSVisualEffectView", "NSImageView", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSWorkspace", "NSEvent", "NSScreen", "NSColor", "NSControl", "NSGraphics", "NSApplication"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSString", "NSGeometry", "NSArray", "NSURL", "NSObject", "NSObjCRuntime"] }
 tao = "0.37.2"
 tray-icon = "0.26.1"
 

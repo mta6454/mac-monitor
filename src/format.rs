@@ -1,7 +1,5 @@
 //! Text shown in the menu bar and the dropdown menus. Pure functions so they can be tested.
 
-use crate::temps::Temps;
-
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
 pub fn percent(used: u64, total: u64) -> f32 {
@@ -12,12 +10,11 @@ pub fn gib(bytes: u64) -> String {
     format!("{:.1} GB", bytes as f64 / GIB)
 }
 
-pub fn degrees(t: Option<f32>) -> String {
-    t.map_or_else(|| "n/a".into(), |v| format!("{v:.0}°C"))
-}
-
-pub fn temps_line(t: &Temps) -> String {
-    format!("Temperature: CPU {} · GPU {} · SSD {}", degrees(t.cpu), degrees(t.gpu), degrees(t.ssd))
+/// Bytes with the unit a person would pick: "0 KB", "512 KB", "1.5 MB".
+pub fn kb_or_mb(bytes: u64) -> String {
+    const KB: f64 = 1024.0;
+    let kb = bytes as f64 / KB;
+    if kb < KB { format!("{kb:.0} KB") } else { format!("{:.1} MB", kb / KB) }
 }
 
 #[cfg(test)]
@@ -40,7 +37,7 @@ mod tests {
     }
 
     #[test]
-    fn test_degrees_missing_reading_shows_na() {
-        assert_eq!(degrees(None), "n/a");
+    fn test_kb_or_mb_switches_unit_at_one_megabyte() {
+        assert_eq!((kb_or_mb(0), kb_or_mb(512 * 1024), kb_or_mb(3 * 1024 * 1024 / 2)), ("0 KB".into(), "512 KB".into(), "1.5 MB".into()));
     }
 }

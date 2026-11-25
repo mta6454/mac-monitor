@@ -1,7 +1,11 @@
 //! Samples CPU, memory and disk usage plus temperatures.
 
-use sysinfo::{Components, Disks, MemoryRefreshKind, System};
+use std::time::Instant;
 
+use sysinfo::{Components, Disks, MemoryRefreshKind, ProcessesToUpdate, System};
+
+use crate::memory::{self, Breakdown, Counters};
+use crate::processes::{self, ProcUsage};
 use crate::temps::{self, Temps};
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -16,6 +20,11 @@ pub struct Snapshot {
     pub disk_used: u64,
     pub disk_total: u64,
     pub temps: Temps,
+    pub mem: Breakdown,
+    /// Bytes per second paged in / out since the previous sample.
+    pub page_ins_per_sec: u64,
+    pub page_outs_per_sec: u64,
+    pub top_procs: Vec<ProcUsage>,
 }
 
 pub struct Sampler {
@@ -23,6 +32,7 @@ pub struct Sampler {
     disks: Disks,
     /// `None` when the OS exposes no sensors (the sampler then reports no temperatures).
     components: Option<Components>,
+    last_paging: Option<(Counters, Instant)>,
 }
 
 impl Sampler {
@@ -34,6 +44,7 @@ impl Sampler {
             system,
             disks: Disks::new_with_refreshed_list()?,
             components: Components::new_with_refreshed_list().ok(),
+            last_paging: None,
         })
     }
 
@@ -41,6 +52,7 @@ impl Sampler {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory_specifics(MemoryRefreshKind::everything());
         self.disks.refresh(true);
+        self.system.refresh_processes(ProcessesToUpdate::All, true);
 
         let readings: Vec<(String, f32)> = match self.components.as_mut() {
             Some(c) => {
@@ -52,6 +64,7 @@ impl Sampler {
 
         let (disk_used, disk_total) = root_disk_usage(&self.disks);
         let load_avg = System::load_average().map(|l| [l.one, l.five, l.fifteen]).unwrap_or_default();
+        let (mem, page_ins_per_sec, page_outs_per_sec) = self.sample_memory();
         Snapshot {
             cpu_percent: self.system.global_cpu_usage(),
             cpu_cores: self.system.cpus().len(),
@@ -63,7 +76,26 @@ impl Sampler {
             disk_used,
             disk_total,
             temps: temps::pick(&readings),
+            mem,
+            page_ins_per_sec,
+            page_outs_per_sec,
+            top_procs: processes::top_from(&self.system),
         }
+    }
+
+    /// Breakdown plus paging rates (zero on the first call or when the kernel call fails).
+    fn sample_memory(&mut self) -> (Breakdown, u64, u64) {
+        let Some(now) = memory::read_counters() else { return (Breakdown::default(), 0, 0) };
+        let at = Instant::now();
+        let (ins, outs) = match self.last_paging {
+            Some((before, t)) => {
+                let secs = at.duration_since(t).as_secs_f64();
+                (memory::paging_rate(before.pageins, now.pageins, now.page_size, secs), memory::paging_rate(before.pageouts, now.pageouts, now.page_size, secs))
+            }
+            None => (0, 0),
+        };
+        self.last_paging = Some((now, at));
+        (memory::breakdown(&now, self.system.total_memory(), memory::pressure_percent()), ins, outs)
     }
 }
 
